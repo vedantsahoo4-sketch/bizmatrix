@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}Business Dashboard – BizMetrics{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Business KPI Dashboard</h1>
+        <p>
+            {% if analysis %}
+                Live performance overview for <strong>{{ analysis.filename }}</strong>
+                ({{ analysis.processed.valid_row_count | number }} valid sales records).
+            {% else %}
+                Monitor your revenue KPIs, top products, category breakdown, and sales trends in one place.
+            {% endif %}
+        </p>
+    </div>
+    <div class="header-actions">
+        <a href="{{ url_for('upload') }}" class="btn btn-outline">Upload New CSV</a>
+        {% if analysis %}
+            <a href="{{ url_for('statistics') }}" class="btn btn-outline">Statistics</a>
+            <a href="{{ url_for('insights') }}" class="btn btn-primary">AI Insights &rarr;</a>
+        {% endif %}
+    </div>
+</div>
+
+{% if not analysis %}
+    <div class="empty-state">
+        <div class="empty-icon">KPI</div>
+        <h2>No Sales Dataset Loaded Yet</h2>
+        <p>Upload your sales CSV file or load our sample dataset to generate dynamic KPIs and interactive charts.</p>
+        <div class="empty-actions">
+            <a href="{{ url_for('upload') }}" class="btn btn-primary">Upload Sales CSV</a>
+            <form action="{{ url_for('upload') }}" method="POST" style="margin: 0;">
+                <input type="hidden" name="action" value="load_sample">
+                <button type="submit" class="btn btn-navy">Load Sample Dataset</button>
+            </form>
+        </div>
+    </div>
+{% else %}
+    <!-- Business Performance Overview Banner -->
+    <section class="insight-hero" style="margin-bottom: 1.5rem; padding: 1.4rem 1.75rem;">
+        <span class="tag">Business Performance Overview</span>
+        <p style="margin: 0; font-size: 0.98rem;">{{ analysis.insights.overall_summary }}</p>
+    </section>
+
+    <!-- 7 Required KPI Cards -->
+    <section aria-label="Key Performance Indicators">
+        <div class="kpi-grid">
+            {% for card in analysis.kpis.cards %}
+                <article class="kpi-card accent-{{ card.accent }}">
+                    <div>
+                        <div class="kpi-label">{{ card.name }}</div>
+                        <div class="kpi-value">{{ card.value }}</div>
+                        {% if card.subvalue is defined and card.subvalue %}
+                            <div class="kpi-subvalue">{{ card.subvalue }}</div>
+                        {% endif %}
+                    </div>
+                    <p class="kpi-desc">{{ card.explanation }}</p>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- 4 Interactive Chart.js Visualizations -->
+    <section aria-label="Interactive Visualizations">
+        <div class="section-heading">
+            <h2>Interactive Sales Charts</h2>
+            <p>Hover over bars, slices, and data points to inspect exact revenue and order counts.</p>
+        </div>
+
+        <div class="charts-grid">
+            <!-- 1. Bar Chart: Revenue by Product -->
+            <article class="chart-card">
+                <div class="chart-header">
+                    <h3>Revenue by Product</h3>
+                    <p>{{ analysis.charts.product_revenue.subtitle if analysis.charts.product_revenue.available else 'Product revenue comparison' }}</p>
+                </div>
+                {% if analysis.charts.product_revenue.available %}
+                    <div class="chart-canvas-wrap">
+                        <canvas id="productRevenueChart"></canvas>
+                    </div>
+                {% else %}
+                    <div class="chart-unavailable">
+                        <strong>Chart Unavailable</strong>
+                        <span>{{ analysis.charts.product_revenue.message }}</span>
+                    </div>
+                {% endif %}
+            </article>
+
+            <!-- 2. Pie Chart: Revenue Distribution by Category -->
+            <article class="chart-card">
+                <div class="chart-header">
+                    <h3>Revenue Distribution by Category</h3>
+                    <p>Share of total sales generated per product category</p>
+                </div>
+                {% if analysis.charts.category_revenue.available %}
+                    <div class="chart-canvas-wrap">
+                        <canvas id="categoryRevenueChart"></canvas>
+                    </div>
+                {% else %}
+                    <div class="chart-unavailable">
+                        <strong>Chart Unavailable</strong>
+                        <span>{{ analysis.charts.category_revenue.message }}</span>
+                    </div>
+                {% endif %}
+            </article>
+
+            <!-- 3. Line Chart: Sales Trends Over Time -->
+            <article class="chart-card">
+                <div class="chart-header">
+                    <h3>Sales Trends Over Time</h3>
+                    <p>{{ analysis.charts.sales_trend.subtitle if analysis.charts.sales_trend.available else 'Chronological revenue movement' }}</p>
+                </div>
+                {% if analysis.charts.sales_trend.available %}
+                    <div class="chart-canvas-wrap">
+                        <canvas id="salesTrendChart"></canvas>
+                    </div>
+                {% else %}
+                    <div class="chart-unavailable">
+                        <strong>Chart Unavailable</strong>
+                        <span>{{ analysis.charts.sales_trend.message }}</span>
+                    </div>
+                {% endif %}
+            </article>
+
+            <!-- 4. Doughnut Chart: Order Distribution by Category -->
+            <article class="chart-card">
+                <div class="chart-header">
+                    <h3>Order Distribution by Category</h3>
+                    <p>Number of orders placed across each category</p>
+                </div>
+                {% if analysis.charts.category_orders.available %}
+                    <div class="chart-canvas-wrap">
+                        <canvas id="categoryOrdersChart"></canvas>
+                    </div>
+                {% else %}
+                    <div class="chart-unavailable">
+                        <strong>Chart Unavailable</strong>
+                        <span>{{ analysis.charts.category_orders.message }}</span>
+                    </div>
+                {% endif %}
+            </article>
+        </div>
+    </section>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if analysis %}
+<script id="bizmetricsChartData" type="application/json">
+    {{ analysis.charts | tojson }}
+</script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endif %}
+{% endblock %}

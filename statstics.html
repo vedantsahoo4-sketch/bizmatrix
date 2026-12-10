@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Descriptive Statistics – BizMetrics{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Descriptive Statistics Calculator</h1>
+        <p>
+            {% if analysis %}
+                Statistical breakdown of the sales/revenue column for <strong>{{ analysis.filename }}</strong>
+                using Pandas and NumPy.
+            {% else %}
+                Understand your sales distribution with Mean, Median, Mode, Range, Standard Deviation, and Variance.
+            {% endif %}
+        </p>
+    </div>
+    <div class="header-actions">
+        <a href="{{ url_for('dashboard') }}" class="btn btn-outline">Dashboard</a>
+        {% if analysis %}
+            <a href="{{ url_for('insights') }}" class="btn btn-primary">AI Insights &rarr;</a>
+        {% endif %}
+    </div>
+</div>
+
+{% if not analysis %}
+    <div class="empty-state">
+        <div class="empty-icon">&Sigma;</div>
+        <h2>No Sales Dataset Loaded Yet</h2>
+        <p>Upload a sales CSV file or load the built-in sample dataset to compute all 10 descriptive statistics.</p>
+        <div class="empty-actions">
+            <a href="{{ url_for('upload') }}" class="btn btn-primary">Upload Sales CSV</a>
+            <form action="{{ url_for('upload') }}" method="POST" style="margin: 0;">
+                <input type="hidden" name="action" value="load_sample">
+                <button type="submit" class="btn btn-navy">Load Sample Dataset</button>
+            </form>
+        </div>
+    </div>
+{% else %}
+    {% if analysis.processed.invalid_sales_count > 0 %}
+        <div class="alert alert-warning">
+            <div>
+                <strong>Note on Cleaned Data:</strong> {{ analysis.processed.invalid_sales_count }} row(s) with missing or non-numeric sales values
+                were excluded so statistical calculations remain accurate.
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- Summary Cards for all 10 Descriptive Statistics -->
+    <section aria-label="Descriptive Statistics Cards">
+        <div class="stats-cards-grid">
+            {% for stat in analysis.stats.metrics %}
+                <article class="stat-box">
+                    <small>{{ stat.name }}</small>
+                    <strong>{{ stat.value }}</strong>
+                    {% if stat.subnote is defined and stat.subnote %}
+                        <p class="stat-subnote">{{ stat.subnote }}</p>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- Detailed Table with Beginner-Friendly Explanations -->
+    <section class="card">
+        <h2 class="card-title">Statistical Terms &amp; Business Meanings</h2>
+        <p class="card-subtitle">Each metric below is calculated on your valid sales amounts and explained in plain language.</p>
+
+        <div class="table-wrap" style="max-height: none;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="width: 190px;">Statistic</th>
+                        <th style="width: 190px;">Calculated Value</th>
+                        <th>What It Means for Your Business</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for stat in analysis.stats.metrics %}
+                        <tr>
+                            <td><strong>{{ stat.name }}</strong></td>
+                            <td>
+                                <strong>{{ stat.value }}</strong>
+                                {% if stat.subnote is defined and stat.subnote %}
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ stat.subnote }}</div>
+                                {% endif %}
+                            </td>
+                            <td style="color: var(--text-secondary);">{{ stat.explanation }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endif %}
+{% endblock %}

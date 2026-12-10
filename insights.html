@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}AI Business Insights – BizMetrics{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>AI Business Insights &amp; KPI Explanations</h1>
+        <p>
+            {% if analysis %}
+                Intelligent, data-backed analysis generated directly from <strong>{{ analysis.filename }}</strong>.
+            {% else %}
+                Plain-English business interpretations, trend detection, and practical next steps based strictly on your sales data.
+            {% endif %}
+        </p>
+    </div>
+    <div class="header-actions">
+        <a href="{{ url_for('dashboard') }}" class="btn btn-outline">Dashboard</a>
+        <a href="{{ url_for('statistics') }}" class="btn btn-outline">Statistics</a>
+    </div>
+</div>
+
+{% if not analysis %}
+    <div class="empty-state">
+        <div class="empty-icon">AI</div>
+        <h2>No Sales Dataset Loaded Yet</h2>
+        <p>Upload your sales CSV or load our sample dataset so BizMetrics can analyze your KPIs and generate tailored recommendations.</p>
+        <div class="empty-actions">
+            <a href="{{ url_for('upload') }}" class="btn btn-primary">Upload Sales CSV</a>
+            <form action="{{ url_for('upload') }}" method="POST" style="margin: 0;">
+                <input type="hidden" name="action" value="load_sample">
+                <button type="submit" class="btn btn-navy">Load Sample Dataset</button>
+            </form>
+        </div>
+    </div>
+{% else %}
+    {% set ins = analysis.insights %}
+
+    <!-- Overall Business Performance Summary -->
+    <section class="insight-hero">
+        <span class="tag">Overall Business Performance Summary</span>
+        <h2>Executive Snapshot</h2>
+        <p>{{ ins.overall_summary }}</p>
+    </section>
+
+    <!-- Top-Performing Product & Sales Trend Analysis -->
+    <section class="insights-two-col">
+        <article class="insight-card">
+            <span class="insight-badge badge-positive">Top-Performing Product</span>
+            {% if ins.top_product %}
+                <h3 style="color: var(--navy-900); margin-bottom: 0.45rem;">{{ ins.top_product.product }}</h3>
+                <p style="font-size: 1.15rem; font-weight: 700; color: var(--blue-500); margin-bottom: 0.6rem;">
+                    {{ ins.top_product.revenue }} &middot; {{ ins.top_product.share }}% of Total Revenue
+                </p>
+                <p style="color: var(--text-secondary); font-size: 0.94rem;">{{ ins.top_product.summary }}</p>
+            {% else %}
+                <h3 style="color: var(--navy-900); margin-bottom: 0.45rem;">Product Data Unavailable</h3>
+                <p style="color: var(--text-secondary); font-size: 0.94rem;">
+                    No Product Name column was detected in this dataset, so top-product attribution could not be calculated.
+                </p>
+            {% endif %}
+        </article>
+
+        <article class="insight-card">
+            {% if ins.trend_analysis.available %}
+                {% if ins.trend_analysis.direction == 'increasing' %}
+                    <span class="insight-badge badge-positive">Sales Trend Analysis</span>
+                {% elif ins.trend_analysis.direction == 'decreasing' %}
+                    <span class="insight-badge badge-warning">Sales Trend Analysis</span>
+                {% else %}
+                    <span class="insight-badge badge-info">Sales Trend Analysis</span>
+                {% endif %}
+            {% else %}
+                <span class="insight-badge badge-neutral">Sales Trend Analysis</span>
+            {% endif %}
+
+            <h3 style="color: var(--navy-900); margin-bottom: 0.5rem;">{{ ins.trend_analysis.headline }}</h3>
+            <p style="color: var(--text-secondary); font-size: 0.94rem;">{{ ins.trend_analysis.detail }}</p>
+            {% if ins.trend_analysis.available %}
+                <div style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color); display: flex; gap: 1.25rem; flex-wrap: wrap; font-size: 0.85rem; color: var(--text-muted);">
+                    <span><strong>Peak Day:</strong> {{ ins.trend_analysis.peak_date }} ({{ ins.trend_analysis.peak_value }})</span>
+                    <span><strong>Lowest Day:</strong> {{ ins.trend_analysis.low_date }} ({{ ins.trend_analysis.low_value }})</span>
+                </div>
+            {% endif %}
+        </article>
+    </section>
+
+    <!-- Important KPI Explanations -->
+    <section style="margin-bottom: 1.85rem;">
+        <div class="section-heading">
+            <h2>KPI &amp; Distribution Interpretations</h2>
+            <p>What your numbers indicate about pricing, order consistency, and revenue concentration.</p>
+        </div>
+        <div class="insights-two-col" style="margin-bottom: 0;">
+            {% for item in ins.kpi_explanations %}
+                <article class="insight-card">
+                    <span class="insight-badge badge-{{ item.status }}">{{ item.badge }}</span>
+                    <h3 style="color: var(--navy-900); margin-bottom: 0.4rem; font-size: 1.06rem;">{{ item.title }}</h3>
+                    <p style="color: var(--text-secondary); font-size: 0.93rem;">{{ item.text }}</p>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- Three Practical Business Suggestions -->
+    <section>
+        <div class="section-heading">
+            <h2>Three Practical Business Suggestions</h2>
+            <p>Actionable next steps derived strictly from your uploaded dataset metrics.</p>
+        </div>
+        <div class="suggestions-grid">
+            {% for sug in ins.suggestions %}
+                <article class="suggestion-card">
+                    <div class="suggestion-num">Recommendation #{{ loop.index }}</div>
+                    <h4>{{ sug.title }}</h4>
+                    <p>{{ sug.description }}</p>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+{% endblock %}

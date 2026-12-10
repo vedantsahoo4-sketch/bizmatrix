@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Sales Data – BizMetrics{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Upload Sales Data</h1>
+        <p>Upload a CSV file containing your sales transactions, or load our built-in sample dataset to test every feature immediately.</p>
+    </div>
+    <div class="header-actions">
+        <a href="{{ url_for('sample_data') }}" class="btn btn-outline">Download Sample CSV</a>
+        {% if analysis %}
+            <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Go to Dashboard &rarr;</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="upload-grid">
+    <section class="card">
+        <h2 class="card-title">1. Choose Your CSV File</h2>
+        <p class="card-subtitle">Accepted format: <code>.csv</code> (up to 16 MB). Numeric symbols like <code>$</code> or commas are cleaned automatically.</p>
+
+        <form action="{{ url_for('upload') }}" method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="action" value="upload">
+            <div class="dropzone" id="csvDropzone">
+                <p class="dropzone-title">Select a CSV sales file from your computer</p>
+                <p class="dropzone-hint" id="selectedFileName">Click "Choose File" below or drag and drop your .csv file here</p>
+                <input type="file" name="file" id="csvFileInput" accept=".csv,text/csv" class="file-input" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">Upload &amp; Analyze Sales Data</button>
+        </form>
+
+        <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
+            <span style="font-size: 0.88rem; color: var(--text-secondary);">Want to try BizMetrics right away?</span>
+            <form action="{{ url_for('upload') }}" method="POST" style="margin: 0;">
+                <input type="hidden" name="action" value="load_sample">
+                <button type="submit" class="btn btn-navy">Load Sample Dataset (28 Records)</button>
+            </form>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2 class="card-title">2. Upload Instructions &amp; Supported Columns</h2>
+        <p class="card-subtitle">BizMetrics automatically recognizes common column names (case-insensitive, spaces or underscores).</p>
+
+        <ul style="padding-left: 1.2rem; color: var(--text-secondary); font-size: 0.92rem; display: grid; gap: 0.45rem;">
+            <li><strong>Order ID</strong> (e.g., <code>Order_ID</code>, <code>Invoice_No</code>) &ndash; Counts unique orders.</li>
+            <li><strong>Product Name</strong> (e.g., <code>Product_Name</code>, <code>Item</code>) &ndash; Identifies top sellers.</li>
+            <li><strong>Category</strong> (e.g., <code>Category</code>, <code>Department</code>) &ndash; Powers category charts.</li>
+            <li><strong>Quantity</strong> (e.g., <code>Quantity</code>, <code>Qty</code>) &ndash; Tracks units sold.</li>
+            <li><strong>Unit Price</strong> (e.g., <code>Unit_Price</code>, <code>Price</code>) &ndash; Price per unit.</li>
+            <li><strong>Total Sales / Revenue</strong> (e.g., <code>Total_Sales</code>, <code>Revenue</code>, <code>Amount</code>) &ndash; Main metric for KPIs and statistics.</li>
+            <li><strong>Order Date</strong> (e.g., <code>Order_Date</code>, <code>Date</code>) &ndash; Enables sales trend analysis.</li>
+        </ul>
+
+        <div class="alert alert-info" style="margin-top: 1rem; margin-bottom: 0;">
+            <div>
+                <strong>Auto-Calculation:</strong> If your CSV does not have a <code>Total Sales</code> column,
+                BizMetrics automatically calculates <code>Total Sales = Quantity &times; Unit Price</code>.
+            </div>
+        </div>
+    </section>
+</div>
+
+{% if analysis %}
+    {% set proc = analysis.processed %}
+    <section>
+        <div class="dataset-summary-bar">
+            <div class="summary-pill">
+                <small>Active File</small>
+                <strong style="font-size: 1.05rem;">{{ analysis.filename }}</strong>
+            </div>
+            <div class="summary-pill">
+                <small>Total Records</small>
+                <strong>{{ proc.raw_row_count | number }}</strong>
+            </div>
+            <div class="summary-pill">
+                <small>Total Columns</small>
+                <strong>{{ proc.raw_col_count | number }}</strong>
+            </div>
+            <div class="summary-pill">
+                <small>Valid Sales Rows</small>
+                <strong>{{ proc.valid_row_count | number }}</strong>
+            </div>
+        </div>
+
+        {% if proc.auto_calculated_sales %}
+            <div class="alert alert-info">
+                <div><strong>Calculated Column:</strong> Total Sales was automatically computed from <code>Quantity &times; Unit Price</code>.</div>
+            </div>
+        {% endif %}
+
+        {% if proc.filled_missing_sales_count > 0 %}
+            <div class="alert alert-info">
+                <div><strong>Missing Sales Filled:</strong> {{ proc.filled_missing_sales_count }} blank Total Sales value(s) were automatically calculated using Quantity &times; Unit Price.</div>
+            </div>
+        {% endif %}
+
+        {% if proc.invalid_sales_count > 0 %}
+            <div class="alert alert-warning">
+                <div><strong>Data Quality Notice:</strong> {{ proc.invalid_sales_count }} row(s) had missing or invalid numeric sales values and were excluded from KPI and statistical calculations.</div>
+            </div>
+        {% endif %}
+
+        {% if proc.invalid_dates_count > 0 %}
+            <div class="alert alert-warning">
+                <div><strong>Date Notice:</strong> {{ proc.invalid_dates_count }} row(s) had unreadable or missing Order Dates and were excluded from time-trend charts.</div>
+            </div>
+        {% endif %}
+
+        <div class="card" style="margin-bottom: 1.5rem;">
+            <h2 class="card-title">Recognized Columns</h2>
+            <p class="card-subtitle">How BizMetrics matched your CSV headers to business analytics fields:</p>
+            <div class="column-badges">
+                {% for item in proc.recognized_columns %}
+                    <span class="col-badge">{{ item.label }} <span>&larr; {{ item.source }}</span></span>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem;">
+                <div>
+                    <h2 class="card-title" style="margin-bottom: 0;">Dataset Preview</h2>
+                    <p class="card-subtitle" style="margin-bottom: 0;">
+                        Showing {{ proc.preview_shown_count | number }} of {{ proc.raw_row_count | number }} record(s) across {{ proc.raw_col_count }} column(s).
+                        {% if proc.preview_truncated %}(Preview capped at first 200 rows.){% endif %}
+                    </p>
+                </div>
+                <div class="header-actions">
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-primary">View Dashboard</a>
+                    <a href="{{ url_for('statistics') }}" class="btn btn-outline">View Statistics</a>
+                    <a href="{{ url_for('insights') }}" class="btn btn-navy">View AI Insights</a>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            {% for col in proc.preview_columns %}
+                                <th>{{ col }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in proc.preview_rows %}
+                            <tr>
+                                {% for cell in row %}
+                                    <td>{{ cell }}</td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const fileInput = document.getElementById("csvFileInput");
+    const dropzone = document.getElementById("csvDropzone");
+    const label = document.getElementById("selectedFileName");
+
+    if (fileInput && label) {
+        fileInput.addEventListener("change", function () {
+            if (fileInput.files && fileInput.files.length > 0) {
+                label.textContent = "Selected file: " + fileInput.files[0].name;
+            }
+        });
+    }
+
+    if (dropzone && fileInput) {
+        ["dragenter", "dragover"].forEach(function (evtName) {
+            dropzone.addEventListener(evtName, function (e) {
+                e.preventDefault();
+                dropzone.classList.add("drag-over");
+            });
+        });
+
+        ["dragleave", "drop"].forEach(function (evtName) {
+            dropzone.addEventListener(evtName, function (e) {
+                e.preventDefault();
+                dropzone.classList.remove("drag-over");
+            });
+        });
+
+        dropzone.addEventListener("drop", function (e) {
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                fileInput.files = e.dataTransfer.files;
+                if (label) {
+                    label.textContent = "Selected file: " + e.dataTransfer.files[0].name;
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
